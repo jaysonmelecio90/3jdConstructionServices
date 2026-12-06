@@ -59,7 +59,7 @@ function app_publish(string $file, int $versionCode, string $versionName, string
         'notes'        => mb_substr(trim($notes), 0, 1000),
         'sha256'       => hash_file('sha256', $part),
         'size'         => filesize($part),
-        'uploaded_at'  => date('Y-m-d H:i:s'),
+        'uploaded_at'  => (new DateTime('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d H:i:s'),
     ];
     rename($part, app_apk_path());
     file_put_contents($dir . '/latest.json', json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));

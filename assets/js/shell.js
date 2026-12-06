@@ -18,6 +18,7 @@
     { key: "loans", label: "Loans", icon: "piggy-bank", href: "loans.php", admin: true },
     { key: "clients", label: "Clients", icon: "people", href: "clients.php" },
     { key: "reports", label: "Reports", icon: "graph-up-arrow", href: "reports.php" },
+    { key: "getapp", label: "Get the app", icon: "phone", href: "get-app.php" },
     { key: "settings", label: "Settings", icon: "gear", href: "settings.php" },
   ];
 

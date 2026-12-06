@@ -36,10 +36,16 @@ object AppUpdater {
 
     fun serverFor(saved: String): String = Api.normalizeServer(saved) ?: Api.DEFAULT_SERVER
 
+    /** The website only hands the app to signed-in users, so send this phone's login. */
+    private fun authed(ctx: Context, url: String): Request {
+        val token = (ctx.applicationContext as com.jcm.threejd.ThreeJdApp).prefs.apiToken
+        return Request.Builder().url(url).apply { if (token.isNotEmpty()) header("Authorization", "Bearer $token") }.build()
+    }
+
     /** The newer version on the website, or null when this phone is up to date / offline. */
     suspend fun check(ctx: Context, server: String): Latest? = withContext(Dispatchers.IO) {
         runCatching {
-            client.newCall(Request.Builder().url("$server/api/v1/app.php?action=latest").build()).execute().use { r ->
+            client.newCall(authed(ctx, "$server/api/v1/app.php?action=latest")).execute().use { r ->
                 if (!r.isSuccessful) return@use null
                 val j = Json.parseToJsonElement(r.body.string()).jsonObject
                 val l = Latest(
@@ -56,7 +62,7 @@ object AppUpdater {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         val file = File(dir, "3jd-construction-${latest.versionCode}.apk")
         val md = MessageDigest.getInstance("SHA-256")
-        client.newCall(Request.Builder().url("$server/api/v1/app.php?action=download").build()).execute().use { r ->
+        client.newCall(authed(ctx, "$server/api/v1/app.php?action=download")).execute().use { r ->
             if (!r.isSuccessful) error("Download failed (${r.code}).")
             val total = r.body.contentLength().takeIf { it > 0 } ?: latest.size
             r.body.byteStream().use { input ->
