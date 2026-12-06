@@ -72,9 +72,9 @@ private val AppShapes = Shapes(
 )
 
 @Composable
-fun ThreeJdTheme(content: @Composable () -> Unit) =
+fun ThreeJdTheme(dark: Boolean = androidx.compose.foundation.isSystemInDarkTheme(), content: @Composable () -> Unit) =
     MaterialTheme(
-        colorScheme = if (androidx.compose.foundation.isSystemInDarkTheme()) DarkColors else LightColors,
+        colorScheme = if (dark) DarkColors else LightColors,
         shapes = AppShapes, content = content,
     )
 
@@ -207,4 +207,21 @@ fun BackRow(onBack: () -> Unit, title: String) {
         TextButton(onClick = onBack) { Text("← Back") }
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/** Rounded search box with a magnifier icon. */
+@Composable
+fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String) {
+    OutlinedTextField(
+        value = value, onValueChange = onChange, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        placeholder = { Text(placeholder) },
+        leadingIcon = { Icon(AppIcons.Search, null, Modifier.size(20.dp)) },
+        trailingIcon = if (value.isNotEmpty()) ({ TextButton(onClick = { onChange("") }) { Text("Clear") } }) else null,
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        ),
+    )
 }

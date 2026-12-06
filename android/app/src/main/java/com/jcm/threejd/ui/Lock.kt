@@ -2,6 +2,7 @@ package com.jcm.threejd.ui
 
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -89,7 +90,10 @@ fun LockScreen(onUnlocked: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("🔒", style = MaterialTheme.typography.displayMedium)
+        androidx.compose.foundation.layout.Box(Modifier.size(72.dp).background(Palette.brand, androidx.compose.foundation.shape.RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
+            Icon(LogoIcon, null, Modifier.size(44.dp), tint = androidx.compose.ui.graphics.Color.White)
+        }
+        Spacer(Modifier.height(14.dp))
         Text("3J & D Construction", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Text(prefs.accountName.ifBlank { prefs.accountEmail }, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))

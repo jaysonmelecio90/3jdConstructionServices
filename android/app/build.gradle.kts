@@ -26,8 +26,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Always increase versionCode for a new release; never reuse one.
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.2.0"
     }
 
     signingConfigs {
@@ -57,6 +57,17 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                // Screenshot tests (ScreenshotTest) run only with: gradlew testDebugUnitTest -Pscreens=1
+                it.systemProperty("screens", (project.findProperty("screens") ?: "0").toString())
+                it.systemProperty("roborazzi.test.record", "true")
+            }
+        }
     }
 
     packaging {
@@ -96,4 +107,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
     testImplementation("junit:junit:4.13.2")
+    // Screenshot tests render real Compose screens on the JVM (no phone needed).
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.81.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.81.0")
 }

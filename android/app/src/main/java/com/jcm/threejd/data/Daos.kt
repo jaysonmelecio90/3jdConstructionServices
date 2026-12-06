@@ -92,6 +92,7 @@ data class ProjectSummary(
 data class ExpenseRow(@Embedded val e: ExpenseEntity, val projectName: String?)
 data class IncomeRow(@Embedded val i: IncomeEntity, val projectName: String?)
 data class MonthTotal(val month: String, val total: Long)
+data class MonthCategoryTotal(val month: String, val category: String, val total: Long)
 
 @Dao
 interface QueryDao {
@@ -124,6 +125,31 @@ interface QueryDao {
         """,
     )
     fun monthlySpend(months: Int = 6): Flow<List<MonthTotal>>
+
+    /** Dated expenses per month and category (charts). [project] null = all projects. */
+    @Query(
+        """
+        SELECT substr(entryDate, 1, 7) AS month, category, COALESCE(SUM(amount), 0) AS total
+          FROM expenses
+         WHERE entryDate IS NOT NULL AND (:project IS NULL OR projectUuid = :project)
+         GROUP BY substr(entryDate, 1, 7), category
+        """,
+    )
+    fun monthlyByCategory(project: String?): Flow<List<MonthCategoryTotal>>
+
+    /** Dated income per month (charts). */
+    @Query(
+        """
+        SELECT substr(incomeDate, 1, 7) AS month, COALESCE(SUM(amount), 0) AS total
+          FROM incomes
+         WHERE incomeDate IS NOT NULL AND (:project IS NULL OR projectUuid = :project)
+         GROUP BY substr(incomeDate, 1, 7)
+        """,
+    )
+    fun monthlyIncome(project: String?): Flow<List<MonthTotal>>
+
+    @Query("SELECT COUNT(*) FROM expenses WHERE entryDate IS NULL AND (:project IS NULL OR projectUuid = :project)")
+    fun undatedExpenses(project: String?): Flow<Int>
 
     @Query(
         """
