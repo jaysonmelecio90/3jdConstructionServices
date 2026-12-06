@@ -1,0 +1,57 @@
+{
+    "clients": {
+        "rows": 3,
+        "live": 3,
+        "cents": 0
+    },
+    "projects": {
+        "rows": 9,
+        "live": 9,
+        "cents": 480000000
+    },
+    "workers": {
+        "rows": 6,
+        "live": 6,
+        "cents": 0
+    },
+    "project_workers": {
+        "rows": 6,
+        "live": 6,
+        "cents": 0
+    },
+    "expenses": {
+        "rows": 60,
+        "live": 724,
+        "cents": 37083000
+    },
+    "material_items": {
+        "rows": 7,
+        "live": 7,
+        "cents": 616800
+    },
+    "incomes": {
+        "rows": 4,
+        "live": 4,
+        "cents": 375000000
+    },
+    "payroll_entries": {
+        "rows": 7,
+        "live": 7,
+        "cents": 2706500
+    },
+    "cash_advances": {
+        "rows": 2,
+        "live": 2,
+        "cents": 150000
+    },
+    "worker_loans": {
+        "rows": 2,
+        "live": 2,
+        "cents": 40000
+    },
+    "loan_payments": {
+        "rows": 0,
+        "live": 0,
+        "cents": 0
+    }
+}

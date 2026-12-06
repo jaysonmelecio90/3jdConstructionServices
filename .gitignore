@@ -9,3 +9,7 @@ api/config.php
 
 # Local Claude Code settings (machine-specific permissions/paths).
 .claude/settings.local.json
+
+# Runtime data: database backups and published APKs (kept on the server, never deployed).
+storage/*
+!storage/.htaccess

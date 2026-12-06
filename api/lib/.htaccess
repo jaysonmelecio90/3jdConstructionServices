@@ -1,0 +1,2 @@
+# Not web-accessible (CLI scripts, libraries, backups, APK storage).
+Require all denied
