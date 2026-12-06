@@ -24,9 +24,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
@@ -87,6 +93,7 @@ class SyncScheduler(private val context: Context) {
         _busy.value = true
         var problem: String? = null
         val outcome = try {
+            push(app)   // upload first, so the download already includes the phone's records
             pull(app)
         } catch (e: CancellationException) {
             throw e
@@ -104,6 +111,56 @@ class SyncScheduler(private val context: Context) {
     }
 
     private class SyncProblem(message: String, val outcome: Outcome) : Exception(message)
+
+    /**
+     * POST api/v1/sync.php?action=push with the queued records, oldest first, in batches.
+     * Accepted -> removed from the queue. Refused by the website's rules -> kept, marked "needs
+     * attention" with the website's reason (the person can edit or delete it). Any network or server
+     * error stops here and the whole sync is retried later; nothing is lost.
+     */
+    private suspend fun push(app: ThreeJdApp) {
+        val prefs = app.prefs
+        val outbox = app.db.outbox()
+        val sent = mutableSetOf<Long>()
+        while (true) {
+            val batch = outbox.pending(PUSH_BATCH).filter { it.seq !in sent }
+            if (batch.isEmpty()) return
+            val body = buildJsonObject {
+                put("items", buildJsonArray {
+                    batch.forEach { o ->
+                        val p = runCatching { Json.parseToJsonElement(o.payload).jsonObject }.getOrDefault(JsonObject(emptyMap()))
+                        add(buildJsonObject {
+                            put("seq", o.seq); put("type", o.entityType); put("uuid", o.entityUuid)
+                            put("op", p["op"] ?: JsonPrimitive("upsert"))
+                            p["data"]?.let { put("data", it) }
+                        })
+                    }
+                })
+            }
+            val req = Request.Builder().url(prefs.serverUrl + "/api/v1/sync.php?action=push")
+                .header("Authorization", "Bearer ${prefs.apiToken}")
+                .post(body.toString().toRequestBody(Api.JSON_TYPE)).build()
+            val json = Api.client.newCall(req).execute().use { resp ->
+                val text = resp.body.string()
+                if (resp.code == 401) {
+                    prefs.signInNeeded = true
+                    throw SyncProblem("Your login has expired. Sign in again to upload your records.", Outcome.SIGN_IN)
+                }
+                if (!resp.isSuccessful) throw SyncProblem("Website error ${resp.code} while uploading", Outcome.RETRY)
+                runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
+                    ?: throw SyncProblem("The website gave an unexpected answer.", Outcome.RETRY)
+            }
+            val results = (json["results"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+            for (r in results) {
+                val seq = r.long("seq") ?: continue
+                if (batch.none { it.seq == seq }) continue
+                sent += seq
+                if (r.text("ok") == "true") outbox.delete(seq)
+                else outbox.needsAttention(seq, r.text("error") ?: "Not accepted by the website.")
+            }
+            if (batch.all { it.seq in sent }.not()) throw SyncProblem("The website did not confirm every upload.", Outcome.RETRY)
+        }
+    }
 
     /** GET api/v1/sync.php?action=pull&since=<cursor>, then apply everything in one transaction. */
     private suspend fun pull(app: ThreeJdApp): Outcome {
@@ -152,7 +209,8 @@ class SyncScheduler(private val context: Context) {
 
         db.withTransaction {
             d.clients(b.clients); d.projects(b.projects); d.workers(b.workers); d.projectWorkers(b.projectWorkers)
-            d.expenses(b.expenses); d.materials(b.materials); d.incomes(b.incomes); d.payroll(b.payroll)
+            // A record still waiting to upload keeps the phone's version until the website has it.
+            d.expenses(b.expenses.filter { it.uuid !in keep }); d.materials(b.materials); d.incomes(b.incomes); d.payroll(b.payroll)
             d.advances(b.advances); d.loans(b.loans); d.loanPayments(b.loanPayments)
             b.company?.let { d.company(it) }
 
@@ -173,6 +231,7 @@ class SyncScheduler(private val context: Context) {
     companion object {
         const val ONE_SHOT = "sync-now"
         const val PERIODIC = "sync-periodic"
+        const val PUSH_BATCH = 100
     }
 }
 

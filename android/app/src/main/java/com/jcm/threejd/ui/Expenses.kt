@@ -38,8 +38,12 @@ fun ExpensesScreen(nav: Nav, initialProject: String?) {
     val total by remember(project, category, search) { q.expensesTotal(project, category, search.trim()) }.collectAsState(initial = 0L)
     val count by remember(project, category, search) { q.expensesCount(project, category, search.trim()) }.collectAsState(initial = 0)
     val projectOptions = remember(projects) { listOf<ProjectName?>(null) + projects }
+    val states by remember { app.db.outbox().observeStates() }.collectAsState(initial = emptyList())
+    val stateOf = remember(states) { states.associate { it.entityUuid to it.state } }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { if (initialProject != null) BackRow({ nav.pop() }, "Expenses") else ScreenTitle("Expenses") }
         item { SearchField(search, { search = it; limit = PAGE }, "Search item, payee or note") }
         item {
@@ -79,7 +83,9 @@ fun ExpensesScreen(nav: Nav, initialProject: String?) {
                 }
             }
         }
-        items(rows, key = { it.e.uuid }) { r -> ExpenseCard(r, showProject = project == null) }
+        items(rows, key = { it.e.uuid }) { r ->
+            ExpenseCard(r, showProject = project == null, upload = stateOf[r.e.uuid]) { nav.push(Screen.ExpenseForm(r.e.uuid)) }
+        }
         if (rows.size < count) item {
             OutlinedButton(onClick = { limit += PAGE }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                 Text("Show more (${count - rows.size} left)")
@@ -87,13 +93,24 @@ fun ExpensesScreen(nav: Nav, initialProject: String?) {
         }
         if (count == 0) item { EmptyNote("No expenses match.") }
     }
+        ExtendedFloatingActionButton(
+            onClick = { nav.push(Screen.ExpenseForm(projectUuid = project)) },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            containerColor = Palette.brand, contentColor = Palette.brandInk, shape = RoundedCornerShape(18.dp),
+            icon = { Text("+", fontSize = 22.sp, fontWeight = FontWeight.Bold) },
+            text = { Text("Add expense", fontWeight = FontWeight.Bold) },
+        )
+    }
 }
 
 @Composable
-private fun ExpenseCard(r: ExpenseRow, showProject: Boolean) {
-    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+private fun ExpenseCard(r: ExpenseRow, showProject: Boolean, upload: String?, onClick: () -> Unit) {
+    Card(onClick = onClick, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp)) {
-        Box(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) { ExpenseLine(r, showProject) }
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+            ExpenseLine(r, showProject)
+            if (upload != null) Box(Modifier.padding(start = 52.dp, bottom = 6.dp)) { UploadMark(upload) }
+        }
     }
 }
 

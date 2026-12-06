@@ -2,6 +2,7 @@ package com.jcm.threejd.data
 
 import androidx.room.Dao
 import androidx.room.Embedded
+import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
@@ -53,6 +54,30 @@ interface OutboxDao {
     @Query("SELECT entityUuid FROM outbox") suspend fun pendingUuids(): List<String>
     @Query("SELECT COUNT(*) FROM outbox") suspend fun pendingCount(): Int
     @Query("SELECT COUNT(*) FROM outbox") fun observeCount(): Flow<Int>
+
+    @Insert suspend fun insert(row: OutboxEntity)
+    @Query("DELETE FROM outbox WHERE entityUuid = :uuid") suspend fun deleteFor(uuid: String)
+    @Query("DELETE FROM outbox WHERE seq = :seq") suspend fun delete(seq: Long)
+    @Query("UPDATE outbox SET state = 'NEEDS_ATTENTION', message = :message WHERE seq = :seq")
+    suspend fun needsAttention(seq: Long, message: String)
+
+    /** Oldest first, so an add always uploads before a later delete of the same record. */
+    @Query("SELECT * FROM outbox WHERE state = 'PENDING' ORDER BY seq LIMIT :limit")
+    suspend fun pending(limit: Int): List<OutboxEntity>
+
+    /** Upload state per record, for the "waiting to upload" / "not accepted" marks on the lists. */
+    @Query("SELECT entityUuid, state, message FROM outbox")
+    fun observeStates(): Flow<List<OutboxState>>
+}
+
+data class OutboxState(val entityUuid: String, val state: String, val message: String?)
+
+/** Single-record writes made on the phone (see data/Entries.kt). */
+@Dao
+interface EntryDao {
+    @Upsert suspend fun expense(row: ExpenseEntity)
+    @Query("DELETE FROM expenses WHERE uuid = :uuid") suspend fun deleteExpense(uuid: String)
+    @Query("SELECT * FROM expenses WHERE uuid = :uuid") suspend fun expense(uuid: String): ExpenseEntity?
 }
 
 // ---- read models for the screens -----------------------------------------------------------
@@ -179,7 +204,7 @@ interface QueryDao {
         WHERE (:project IS NULL OR e.projectUuid = :project)
           AND (:category IS NULL OR e.category = :category)
           AND (:q = '' OR e.itemName LIKE '%' || :q || '%' OR e.payee LIKE '%' || :q || '%' OR e.note LIKE '%' || :q || '%')
-        ORDER BY e.entryDate IS NULL, e.entryDate DESC, e.serverId DESC
+        ORDER BY e.entryDate IS NULL, e.entryDate DESC, e.serverId IS NULL DESC, e.serverId DESC
         LIMIT :limit
         """,
     )
@@ -231,6 +256,19 @@ interface QueryDao {
 
     @Query("SELECT * FROM company WHERE `key` = 1")
     fun company(): Flow<CompanyEntity?>
+
+    /** The project's Material List, for picking an item on the expense form (fills price and supplier). */
+    @Query("SELECT * FROM material_items WHERE projectUuid = :project AND status = 'active' ORDER BY hardware COLLATE NOCASE")
+    fun activeMaterials(project: String): Flow<List<MaterialEntity>>
+
+    /** Payees used before, most used first, for the expense form's suggestions. */
+    @Query(
+        """
+        SELECT payee FROM expenses WHERE payee IS NOT NULL AND payee <> ''
+        GROUP BY payee COLLATE NOCASE ORDER BY COUNT(*) DESC LIMIT 300
+        """,
+    )
+    fun payees(): Flow<List<String>>
 }
 
 data class ProjectName(val uuid: String, val name: String)

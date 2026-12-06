@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.jcm.threejd.ThreeJdApp
 import com.jcm.threejd.sync.PullBatch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -67,4 +68,21 @@ class ScreenshotTest {
     @Test fun projectDetail() = shot("3-project-detail") { ProjectDetailScreen(it, busiestProject) }
     @Test fun expenses() = shot("4-expenses") { ExpensesScreen(it, null) }
     @Test fun income() = shot("5-income") { IncomeScreen() }
+    @Test fun addExpense() = shot("6-add-expense") { ExpenseFormScreen(it, null, busiestProject) }
+    @Test fun editExpense() {
+        // An expense typed on the phone and not yet uploaded: the form, and its mark on the list.
+        val e = runBlocking {
+            val first = app.db.query().expenses(busiestProject, "material", "", 1).first().first().e
+            val mine = first.copy(uuid = "00000000-0000-4000-8000-000000000001", serverId = null, entryDate = "2026-12-07", note = "Delivered to site")
+            com.jcm.threejd.data.Entries.saveExpense(app.db, mine); mine
+        }
+        shot("7-edit-expense") { ExpenseFormScreen(it, e.uuid, null) }
+    }
+    @Test fun expensesWithPending() {
+        runBlocking {
+            val first = app.db.query().expenses(busiestProject, "material", "", 1).first().first().e
+            com.jcm.threejd.data.Entries.saveExpense(app.db, first.copy(uuid = "00000000-0000-4000-8000-000000000002", serverId = null, entryDate = "2099-01-01"))
+        }
+        shot("8-expenses-pending") { ExpensesScreen(it, null) }
+    }
 }

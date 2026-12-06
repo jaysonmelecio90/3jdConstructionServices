@@ -5,10 +5,12 @@
 //            min_app_version }
 //       No "since" = full download. Store "cursor" and send it as "since" next time. Rows are
 //       upserted by uuid; any local synced row whose uuid is not in "live" was deleted on the website.
-// (push — records made on the phone — is added per module in later phases.)
+//   POST ?action=push  { items:[{seq, type, op, uuid, data}] }  -> { results:[...] }
+//       Records made or changed on the phone (see api/lib/sync_push.php). Push first, then pull.
 
 require_once __DIR__ . '/../lib/tokens.php';
 require_once __DIR__ . '/../lib/sync.php';
+require_once __DIR__ . '/../lib/sync_push.php';
 
 // The lowest app versionCode this server still accepts; raise it only if the API stops being
 // backward compatible. Older apps keep their data and unsent records but are asked to update.
@@ -29,6 +31,18 @@ if ($action === 'pull' && $method === 'GET') {
     $out['user'] = ['id' => $user['id'], 'name' => $user['name'], 'email' => $user['email'], 'role' => $user['role']];
     $out['min_app_version'] = MIN_APP_VERSION;
     json_out($out);
+}
+
+if ($action === 'push' && $method === 'POST') {
+    $body = json_decode((string) file_get_contents('php://input'), true);
+    if (!is_array($body) || !is_array($body['items'] ?? null)) {
+        json_out(['error' => 'items required'], 422);
+    }
+    try {
+        json_out(sync_push($pdo, $body['items']));
+    } catch (InvalidArgumentException $e) {
+        json_out(['error' => $e->getMessage()], 422);
+    }
 }
 
 json_out(['error' => 'unknown action'], 400);

@@ -25,6 +25,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun sync(): SyncDao
     abstract fun outbox(): OutboxDao
     abstract fun query(): QueryDao
+    abstract fun entries(): EntryDao
 
     companion object {
         val MIGRATIONS = arrayOf<Migration>()

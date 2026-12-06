@@ -26,8 +26,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Always increase versionCode for a new release; never reuse one.
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.3.0"
     }
 
     signingConfigs {
@@ -66,6 +66,9 @@ android {
                 // Screenshot tests (ScreenshotTest) run only with: gradlew testDebugUnitTest -Pscreens=1
                 it.systemProperty("screens", (project.findProperty("screens") ?: "0").toString())
                 it.systemProperty("roborazzi.test.record", "true")
+                // LiveSyncTest (uploads to a test website) runs only with -Plive=<server url> -PliveToken=<device token>
+                it.systemProperty("live", (project.findProperty("live") ?: "").toString())
+                it.systemProperty("liveToken", (project.findProperty("liveToken") ?: "").toString())
             }
         }
     }
