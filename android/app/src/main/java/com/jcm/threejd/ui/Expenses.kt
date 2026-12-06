@@ -145,7 +145,7 @@ fun ExpenseLine(r: ExpenseRow, showProject: Boolean = true) {
 }
 
 @Composable
-fun IncomeScreen() {
+fun IncomeScreen(nav: Nav) {
     val app = LocalApp.current
     val q = app.db.query()
     val projects by remember { q.projectNames() }.collectAsState(initial = emptyList())
@@ -157,8 +157,12 @@ fun IncomeScreen() {
     var period by rememberSaveable { mutableStateOf(Period.ALL) }
     val data = remember(monthly, period) { MonthlyData(emptyList(), monthly, period) }
     val total = monthly.sumOf { it.total } + rows.filter { it.i.incomeDate == null }.sumOf { it.i.amount }
+    val states by remember { app.db.outbox().observeStates() }.collectAsState(initial = emptyList())
+    val stateOf = remember(states) { states.associate { it.entityUuid to it.state } }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { ScreenTitle("Income", "Client payments and other money in") }
         item {
             Picker("Project", projectOptions, projectOptions.firstOrNull { it?.uuid == project }, { it?.name ?: "All projects" },
@@ -175,9 +179,11 @@ fun IncomeScreen() {
             }
         }
         items(rows, key = { it.i.uuid }) { r ->
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+            Card(onClick = { nav.push(Screen.IncomeForm(r.i.uuid)) },
+                shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp)) {
-                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).background(Palette.good.copy(alpha = 0.13f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                         Icon(AppIcons.ArrowDown, null, Modifier.size(19.dp), tint = Palette.good)
                     }
@@ -191,12 +197,22 @@ fun IncomeScreen() {
                     }
                     Text("+" + pesos(r.i.amount), style = MoneyStyle.copy(fontSize = 14.sp), color = Palette.good)
                 }
+                stateOf[r.i.uuid]?.let { Box(Modifier.padding(start = 52.dp, top = 6.dp)) { UploadMark(it) } }
+                }
             }
         }
         if (rows.size >= limit) item {
             OutlinedButton(onClick = { limit += PAGE }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Show more") }
         }
         if (rows.isEmpty()) item { EmptyNote("No income recorded.") }
+    }
+        ExtendedFloatingActionButton(
+            onClick = { nav.push(Screen.IncomeForm(projectUuid = project)) },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            containerColor = Palette.good, contentColor = androidx.compose.ui.graphics.Color.White, shape = RoundedCornerShape(18.dp),
+            icon = { Text("+", fontSize = 22.sp, fontWeight = FontWeight.Bold) },
+            text = { Text("Record income", fontWeight = FontWeight.Bold) },
+        )
     }
 }
 

@@ -67,7 +67,7 @@ class ScreenshotTest {
     @Test fun projects() = shot("2-projects") { ProjectsScreen(it) }
     @Test fun projectDetail() = shot("3-project-detail") { ProjectDetailScreen(it, busiestProject) }
     @Test fun expenses() = shot("4-expenses") { ExpensesScreen(it, null) }
-    @Test fun income() = shot("5-income") { IncomeScreen() }
+    @Test fun income() = shot("5-income") { IncomeScreen(it) }
     @Test fun addExpense() = shot("6-add-expense") { ExpenseFormScreen(it, null, busiestProject) }
     @Test fun editExpense() {
         // An expense typed on the phone and not yet uploaded: the form, and its mark on the list.
@@ -84,5 +84,13 @@ class ScreenshotTest {
             com.jcm.threejd.data.Entries.saveExpense(app.db, first.copy(uuid = "00000000-0000-4000-8000-000000000002", serverId = null, entryDate = "2099-01-01"))
         }
         shot("8-expenses-pending") { ExpensesScreen(it, null) }
+    }
+    @Test fun addIncome() = shot("9-add-income") { IncomeFormScreen(it, null, busiestProject) }
+    @Test fun incomeWithPending() {
+        runBlocking {
+            com.jcm.threejd.data.Entries.saveIncome(app.db, com.jcm.threejd.data.IncomeEntity(
+                "00000000-0000-4000-8000-000000000003", null, busiestProject, "2099-01-01", 150_000_00, "Client payment", "GCash", "TX-0001", null, ""))
+        }
+        shot("10-income-pending") { IncomeScreen(it) }
     }
 }

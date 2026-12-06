@@ -52,4 +52,13 @@ class ExpenseMathTest {
             Entries.expensePayload(e).toString(),
         )
     }
+
+    @Test fun incomePayloadAllowsNoProject() {
+        val i = com.jcm.threejd.data.IncomeEntity("u", null, null, "2026-12-07", 1_500_000_00, "Client A", "GCash", "TX-1", null, "")
+        assertEquals(
+            """{"project_uuid":null,"income_date":"2026-12-07","amount":"1500000.00","payer":"Client A","method":"GCash",""" +
+                """"reference":"TX-1","note":null}""",
+            Entries.incomePayload(i).toString(),
+        )
+    }
 }

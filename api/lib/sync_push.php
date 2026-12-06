@@ -2,7 +2,7 @@
 // Push: records made or changed on the phone, uploaded to the website.
 //
 // Request : { items: [ { seq, type, op, uuid, data } ] }
-//           type "expense"; op "upsert" (add or edit, keyed by uuid) or "delete".
+//           type "expense" | "income"; op "upsert" (add or edit, keyed by uuid) or "delete".
 // Response: { results: [ { seq, uuid, ok:true, id } | { seq, uuid, ok:false, error } ] }
 //
 // Keyed by the phone's uuid, so sending the same item twice (a retry after a lost answer) never
@@ -41,6 +41,10 @@ function sync_push(PDO $pdo, array $items): array
                 $id = push_expense_upsert($pdo, $uuid, $data);
             } elseif ($type === 'expense' && $op === 'delete') {
                 $id = push_delete($pdo, 'expenses', $uuid);
+            } elseif ($type === 'income' && $op === 'upsert') {
+                $id = push_income_upsert($pdo, $uuid, $data);
+            } elseif ($type === 'income' && $op === 'delete') {
+                $id = push_delete($pdo, 'incomes', $uuid);
             } else {
                 throw new PushRejected('This app version sent something the website does not know.');
             }
@@ -121,7 +125,7 @@ function push_expense_upsert(PDO $pdo, string $uuid, array $b): int
     $payee = push_str($b['payee'] ?? null);
     $quantity = push_num($b['quantity'] ?? null, 3, 'Quantity');
     $unitPrice = push_num($b['unit_price'] ?? null, 2, 'Unit price');
-    $note = push_str($b['note'] ?? null, 2000);
+    $note = push_str($b['note'] ?? null, 255);
     if (!isset($b['amount']) || $b['amount'] === '' || !is_numeric($b['amount'])) {
         throw new PushRejected('Amount is required.');
     }
@@ -165,6 +169,36 @@ function push_expense_upsert(PDO $pdo, string $uuid, array $b): int
         }
     }
     return $id;
+}
+
+/** Add or edit one income, same rules as api/incomes.php (project optional). Returns the website id. */
+function push_income_upsert(PDO $pdo, string $uuid, array $b): int
+{
+    $pu = $b['project_uuid'] ?? null;
+    $projectId = ($pu === null || $pu === '') ? null : push_project_id($pdo, $pu);
+    $incomeDate = push_date($b['income_date'] ?? null);
+    $payer = push_str($b['payer'] ?? null, 190);
+    $method = push_str($b['method'] ?? null, 80);
+    $reference = push_str($b['reference'] ?? null, 120);
+    $note = push_str($b['note'] ?? null, 255);
+    if (!isset($b['amount']) || $b['amount'] === '' || !is_numeric($b['amount']) || (float) $b['amount'] < 0) {
+        throw new PushRejected('Amount is required and cannot be negative.');
+    }
+    $amount = number_format(round((float) $b['amount'], 2), 2, '.', '');
+
+    $s = $pdo->prepare('SELECT id FROM incomes WHERE uuid = ? LIMIT 1 FOR UPDATE');
+    $s->execute([$uuid]);
+    $id = $s->fetchColumn();
+    if ($id !== false) {
+        $pdo->prepare(
+            'UPDATE incomes SET project_id = ?, income_date = ?, amount = ?, payer = ?, method = ?, reference = ?, note = ? WHERE id = ?'
+        )->execute([$projectId, $incomeDate, $amount, $payer, $method, $reference, $note, $id]);
+        return (int) $id;
+    }
+    $pdo->prepare(
+        'INSERT INTO incomes (uuid, project_id, income_date, amount, payer, method, reference, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    )->execute([$uuid, $projectId, $incomeDate, $amount, $payer, $method, $reference, $note]);
+    return (int) $pdo->lastInsertId();
 }
 
 /** Remove a record by uuid. Already gone counts as done. Returns the website id (0 if it was already gone). */

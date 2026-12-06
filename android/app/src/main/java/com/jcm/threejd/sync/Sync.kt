@@ -210,7 +210,7 @@ class SyncScheduler(private val context: Context) {
         db.withTransaction {
             d.clients(b.clients); d.projects(b.projects); d.workers(b.workers); d.projectWorkers(b.projectWorkers)
             // A record still waiting to upload keeps the phone's version until the website has it.
-            d.expenses(b.expenses.filter { it.uuid !in keep }); d.materials(b.materials); d.incomes(b.incomes); d.payroll(b.payroll)
+            d.expenses(b.expenses.filter { it.uuid !in keep }); d.materials(b.materials); d.incomes(b.incomes.filter { it.uuid !in keep }); d.payroll(b.payroll)
             d.advances(b.advances); d.loans(b.loans); d.loanPayments(b.loanPayments)
             b.company?.let { d.company(it) }
 

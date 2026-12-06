@@ -78,6 +78,10 @@ interface EntryDao {
     @Upsert suspend fun expense(row: ExpenseEntity)
     @Query("DELETE FROM expenses WHERE uuid = :uuid") suspend fun deleteExpense(uuid: String)
     @Query("SELECT * FROM expenses WHERE uuid = :uuid") suspend fun expense(uuid: String): ExpenseEntity?
+
+    @Upsert suspend fun income(row: IncomeEntity)
+    @Query("DELETE FROM incomes WHERE uuid = :uuid") suspend fun deleteIncome(uuid: String)
+    @Query("SELECT * FROM incomes WHERE uuid = :uuid") suspend fun income(uuid: String): IncomeEntity?
 }
 
 // ---- read models for the screens -----------------------------------------------------------
@@ -234,7 +238,7 @@ interface QueryDao {
         """
         SELECT i.*, p.name AS projectName FROM incomes i LEFT JOIN projects p ON p.uuid = i.projectUuid
         WHERE (:project IS NULL OR i.projectUuid = :project)
-        ORDER BY i.incomeDate IS NULL, i.incomeDate DESC, i.serverId DESC
+        ORDER BY i.incomeDate IS NULL, i.incomeDate DESC, i.serverId IS NULL DESC, i.serverId DESC
         LIMIT :limit
         """,
     )
@@ -269,6 +273,19 @@ interface QueryDao {
         """,
     )
     fun payees(): Flow<List<String>>
+
+    /** Payers used before, most used first, for the income form's suggestions. */
+    @Query(
+        """
+        SELECT payer FROM incomes WHERE payer IS NOT NULL AND payer <> ''
+        GROUP BY payer COLLATE NOCASE ORDER BY COUNT(*) DESC LIMIT 300
+        """,
+    )
+    fun payers(): Flow<List<String>>
+
+    /** The client of a project, the likely payer (pre-filled on a new income). */
+    @Query("SELECT c.name FROM projects p JOIN clients c ON c.uuid = p.clientUuid WHERE p.uuid = :project")
+    suspend fun clientOf(project: String): String?
 }
 
 data class ProjectName(val uuid: String, val name: String)

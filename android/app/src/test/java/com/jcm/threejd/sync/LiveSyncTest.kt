@@ -60,5 +60,25 @@ class LiveSyncTest {
         assertEquals(0, app.db.outbox().pendingCount())
         assertNull("stays deleted after the next download", app.db.entries().expense(uuid))
         println("LIVE_OK uuid=$uuid serverId=${back.serverId}")
+
+        // Income: with a project, then moved to "no project", then deleted.
+        val iu = UUID.randomUUID().toString()
+        val inc = com.jcm.threejd.data.IncomeEntity(iu, null, project, "2026-12-07", 1_234_56, "ZZ phone test payer", "GCash", "ZZ-REF", null, "")
+        Entries.saveIncome(app.db, inc)
+        assertEquals(SyncScheduler.Outcome.DONE, app.sync.runFromWorker())
+        assertEquals(0, app.db.outbox().pendingCount())
+        val ib = app.db.entries().income(iu)
+        assertNotNull("income gets its website id", ib?.serverId)
+        assertEquals(1_234_56L, ib!!.amount)
+
+        Entries.saveIncome(app.db, ib.copy(projectUuid = null, amount = 2_000_00))
+        assertEquals(SyncScheduler.Outcome.DONE, app.sync.runFromWorker())
+        assertNull(app.db.entries().income(iu)!!.projectUuid)
+        assertEquals(2_000_00L, app.db.entries().income(iu)!!.amount)
+
+        Entries.deleteIncome(app.db, iu)
+        assertEquals(SyncScheduler.Outcome.DONE, app.sync.runFromWorker())
+        assertNull(app.db.entries().income(iu))
+        println("LIVE_INCOME_OK uuid=$iu serverId=${ib.serverId}")
     }
 }

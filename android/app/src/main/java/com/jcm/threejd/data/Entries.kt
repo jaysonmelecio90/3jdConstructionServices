@@ -25,6 +25,28 @@ object Entries {
         queue(db, EXPENSE, uuid, "delete", null)
     }
 
+    const val INCOME = "income"
+
+    suspend fun saveIncome(db: AppDatabase, i: IncomeEntity) = db.withTransaction {
+        db.entries().income(i)
+        queue(db, INCOME, i.uuid, "upsert", incomePayload(i))
+    }
+
+    suspend fun deleteIncome(db: AppDatabase, uuid: String) = db.withTransaction {
+        db.entries().deleteIncome(uuid)
+        queue(db, INCOME, uuid, "delete", null)
+    }
+
+    fun incomePayload(i: IncomeEntity): JsonObject = buildJsonObject {
+        put("project_uuid", i.projectUuid)
+        put("income_date", i.incomeDate)
+        put("amount", Money.toDecimal(i.amount))
+        put("payer", i.payer)
+        put("method", i.method)
+        put("reference", i.reference)
+        put("note", i.note)
+    }
+
     private suspend fun queue(db: AppDatabase, type: String, uuid: String, op: String, data: JsonObject?) {
         db.outbox().deleteFor(uuid)
         val payload = buildJsonObject {

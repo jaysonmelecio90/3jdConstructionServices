@@ -244,7 +244,7 @@ fun ExpenseFormScreen(nav: Nav, uuid: String?, projectUuid: String?) {
 
 /** Text field with a drop-down of matching suggestions (shown while typing, at most 8). */
 @Composable
-private fun <T> SuggestField(
+internal fun <T> SuggestField(
     label: String,
     value: String,
     onChange: (String) -> Unit,

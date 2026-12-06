@@ -26,6 +26,8 @@ sealed interface Screen {
     /** uuid null = new expense. */
     data class ExpenseForm(val uuid: String? = null, val projectUuid: String? = null) : Screen
     data object Income : Screen
+    /** uuid null = new income. */
+    data class IncomeForm(val uuid: String? = null, val projectUuid: String? = null) : Screen
     data object Settings : Screen
 }
 
@@ -84,7 +86,8 @@ fun AppRoot(onLockNow: () -> Unit, onSecureChanged: (Boolean) -> Unit, onSignedO
                 is Screen.ProjectDetail -> key(s.uuid) { ProjectDetailScreen(nav, s.uuid) }
                 is Screen.Expenses -> key(s.projectUuid) { ExpensesScreen(nav, s.projectUuid) }
                 is Screen.ExpenseForm -> key(s) { ExpenseFormScreen(nav, s.uuid, s.projectUuid) }
-                Screen.Income -> IncomeScreen()
+                Screen.Income -> IncomeScreen(nav)
+                is Screen.IncomeForm -> key(s) { IncomeFormScreen(nav, s.uuid, s.projectUuid) }
                 Screen.Settings -> SettingsScreen(onLockNow, onSecureChanged, onSignedOut)
             }
         }
