@@ -24,6 +24,47 @@ function app_latest(): ?array
     return is_array($m) ? $m : null;
 }
 
+/** Minutes a download link made for a signed-in user stays valid. */
+const APP_LINK_MINUTES = 30;
+
+/** Server-only secret for download links (created once, kept in storage/, never deployed). */
+function app_link_secret(): string
+{
+    $file = app_updates_dir() . '/.link-secret';
+    if (!is_file($file)) {
+        if (!is_dir(app_updates_dir())) {
+            mkdir(app_updates_dir(), 0750, true);
+        }
+        file_put_contents($file, bin2hex(random_bytes(32)), LOCK_EX);
+        @chmod($file, 0600);
+    }
+    return trim((string) file_get_contents($file));
+}
+
+/**
+ * A download link token for a signed-in user: "<expires>.<hmac>". Phones often hand downloads to
+ * Android's download service, which does not carry the website login cookie; the token proves the
+ * link came from a signed-in page instead, and runs out after APP_LINK_MINUTES.
+ */
+function app_link_token(int $userId): string
+{
+    $exp = time() + APP_LINK_MINUTES * 60;
+    $payload = $exp . '.' . $userId;
+    return $payload . '.' . substr(hash_hmac('sha256', $payload, app_link_secret()), 0, 32);
+}
+
+function app_link_valid(string $token): bool
+{
+    if (!preg_match('/^(\d{10})\.(\d{1,10})\.([a-f0-9]{32})$/', $token, $m)) {
+        return false;
+    }
+    if ((int) $m[1] < time()) {
+        return false;
+    }
+    $expected = substr(hash_hmac('sha256', $m[1] . '.' . $m[2], app_link_secret()), 0, 32);
+    return hash_equals($expected, $m[3]);
+}
+
 /** Validates and stores a new APK. Returns an error message, or null on success. */
 function app_publish(string $file, int $versionCode, string $versionName, string $notes): ?string
 {
