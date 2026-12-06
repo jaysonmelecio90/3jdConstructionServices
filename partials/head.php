@@ -14,6 +14,15 @@ if (!isset($TITLE))   { $TITLE = '3J & D Construction'; }
 if (!isset($MODULES)) { $MODULES = []; }
 if (!isset($CHART))   { $CHART = true; }
 $ttl = htmlspecialchars($TITLE, ENT_QUOTES, 'UTF-8');
+// Asset URL with the file's modification time, so browsers (which may cache for a week)
+// fetch a fresh copy as soon as a file changes after a deploy.
+if (!function_exists('asset')) {
+    function asset(string $path): string
+    {
+        $mt = @filemtime(dirname(__DIR__) . '/' . $path);
+        return htmlspecialchars($path . ($mt ? '?v=' . $mt : ''), ENT_QUOTES, 'UTF-8');
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -27,16 +36,16 @@ $ttl = htmlspecialchars($TITLE, ENT_QUOTES, 'UTF-8');
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/app.css" />
+  <link rel="stylesheet" href="<?= asset('assets/css/app.css') ?>" />
   <script>(function(){try{var t=localStorage.getItem("tjd-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-bs-theme",t);}catch(e){}})();</script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
 <?php if ($CHART): ?>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
 <?php endif; ?>
-  <script src="assets/js/api.js" defer></script>
-  <script src="assets/js/shell.js" defer></script>
+  <script src="<?= asset('assets/js/api.js') ?>" defer></script>
+  <script src="<?= asset('assets/js/shell.js') ?>" defer></script>
 <?php foreach ($MODULES as $m): ?>
-  <script src="assets/js/<?= htmlspecialchars($m, ENT_QUOTES, 'UTF-8') ?>" defer></script>
+  <script src="<?= asset('assets/js/' . $m) ?>" defer></script>
 <?php endforeach; ?>
 </head>
 <body>
